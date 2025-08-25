@@ -229,7 +229,16 @@ export function formatFileSize(sizeInBytes) {
   }
 }
 
-export async function sendToProxyD(url, json, files, sendImagesOnlyMode) {
+export function datasJsonAppendToForm(formObj,datas) {
+  if(formObj instanceof FormData)
+  for(let data in datas){
+    formObj?.append(data,datas?.[data])
+  }
+  return formObj
+}
+
+export async function sendToProxyD(url, json, files, sendImagesOnlyMode,thread_id) {
+  console.log(url, json, files, sendImagesOnlyMode,thread_id)
   const configg = useRuntimeConfig();
   const njson = JSON.parse(JSON.stringify(json));
   njson.content = turndownService.turndown(njson?.content);
@@ -253,18 +262,28 @@ export async function sendToProxyD(url, json, files, sendImagesOnlyMode) {
   }
   const filesForm = new FormData();
   filesForm.append("url", url);
+  datasJsonAppendToForm(filesForm,validate?.data)
   let count = 0;
   if (sendImagesOnlyMode)
+    if(files?.length > 10){toast.error("Images over 10 items!!");return }
     for (let file of files) {
       filesForm.append("files[" + count + "]", file, file.name);
       count++;
     }
   let data = null;
-  if (njson.content) {
+  if (njson.content && (!(file && file?.length >0))) {
+    let query = {
+          wait:true,
+        }
+    if(thread_id && thread_id?.length >0){
+      query["thread_id"] = thread_id
+    }
+      
     data = await $fetch(url, {
       baseURL: configg.public.apiBase,
       method: "POST",
       body: Object.assign({}, njson),
+      query
     })
       .then(async (r) => {
         if (files && files?.length > 0) {
@@ -288,9 +307,9 @@ export async function sendToProxyD(url, json, files, sendImagesOnlyMode) {
       });
   } else if (files) {
     if (sendImagesOnlyMode) {
-      await sentFiles(url, filesForm, sendImagesOnlyMode);
+      await sentFiles(url, filesForm, sendImagesOnlyMode,validate.data,thread_id);
     } else {
-      await sentFiles(url, files, sendImagesOnlyMode);
+      await sentFiles(url, files, sendImagesOnlyMode,validate.data,thread_id);
     }
     pending.value = false;
   }
@@ -298,7 +317,7 @@ export async function sendToProxyD(url, json, files, sendImagesOnlyMode) {
   return {data, pending};
 }
 
-async function sentFiles(url, files, mode) {
+async function sentFiles(url, files, mode, datas,thread_id) {
   const configg = useRuntimeConfig();
   if (mode) {
     await $fetch(url, {
@@ -314,20 +333,40 @@ async function sentFiles(url, files, mode) {
       });
   } else {
     let c = 0;
+    let response 
     for (let file of files) {
       const filesForm = new FormData();
+      let query = {
+          wait:true,
+        }
+      if(c>0){
+      thread_id = thread_id && thread_id?.length >0 ? thread_id : response?.id
+        if(thread_id && thread_id?.length >0){
+          query["thread_id"] = thread_id
+        }
+      }
+      if(c<=0) datasJsonAppendToForm(filesForm,datas)
+      //else filesForm.append("thread_name", datas?.thread_name);
       filesForm.append("files[0]", file, file.name);
-      await $fetch(url, {
+      
+      
+      const responsep = await $fetch(url, {
         baseURL: configg.public.apiBase,
         method: "POST",
         body: filesForm,
+        query
+        
       })
-        .then(() => {
+        .then((v) => {
           toast.success("Sending Files " + (c + 1) + " Success");
+          return v
         })
         .catch((e) => {
           toast.error("Sending Files " + (c + 1) + " Fail " + e);
         });
+        if(c <= 0){
+          response = responsep
+        }
       c++;
     }
   }

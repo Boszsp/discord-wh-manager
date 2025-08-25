@@ -32,6 +32,7 @@ const hookJson = ref({
   embeds: [],
   thread_name: "",
 });
+const thread_id = ref("")
 
 if (config.public.paramDataMode) {
   onBeforeMount(() => {
@@ -64,9 +65,9 @@ async function submitHandler() {
   });
   isSending.value = true;
   if (url && url[0] && url[0].link) {
-    await sendToProxyD(url[0].link, hookJson.value, files.value, isSendImagesMode.value);
+    await sendToProxyD(url[0].link, hookJson.value, files.value, isSendImagesMode.value,thread_id.value);
   } else if (hook_url && hook_url.value) {
-    await sendToProxyD(hook_url.value, hookJson.value, files.value, isSendImagesMode.value);
+    await sendToProxyD(hook_url.value, hookJson.value, files.value, isSendImagesMode.value,thread_id.value);
   }
   isSending.value = false;
 }
@@ -193,6 +194,7 @@ async function getSentMessage() {
             <v-expansion-panel title="Thread">
               <v-expansion-panel-text class="bg-background">
                 <v-text-field :label="'Thread Name (' + hookJson?.thread_name?.length + '/100)'" maxlength="80" color="primary" density="compact" variant="outlined" hide-details class="bg-component-background mb-6" v-model="hookJson.thread_name"></v-text-field>
+                <v-text-field label="Thread Id" maxlength="80" color="primary" density="compact" variant="outlined" hide-details class="bg-component-background mb-6" v-model="thread_id"></v-text-field>
               </v-expansion-panel-text>
             </v-expansion-panel>
           </v-expansion-panels>
