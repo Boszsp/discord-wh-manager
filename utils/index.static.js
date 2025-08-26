@@ -238,7 +238,7 @@ export function datasJsonAppendToForm(formObj,datas) {
 }
 
 export async function sendToProxyD(url, json, files, sendImagesOnlyMode,thread_id) {
-  console.log(url, json, files, sendImagesOnlyMode,thread_id)
+  //console.log(url, json, files, sendImagesOnlyMode,thread_id)
   const configg = useRuntimeConfig();
   const njson = JSON.parse(JSON.stringify(json));
   njson.content = turndownService.turndown(njson?.content);
@@ -262,7 +262,6 @@ export async function sendToProxyD(url, json, files, sendImagesOnlyMode,thread_i
   }
   const filesForm = new FormData();
   filesForm.append("url", url);
-  datasJsonAppendToForm(filesForm,validate?.data)
   let count = 0;
   if (sendImagesOnlyMode)
     if(files?.length > 10){toast.error("Images over 10 items!!");return }
@@ -271,26 +270,35 @@ export async function sendToProxyD(url, json, files, sendImagesOnlyMode,thread_i
       count++;
     }
   let data = null;
-  if (njson.content && (!(file && file?.length >0))) {
+  if (njson.content) {
     let query = {
           wait:true,
         }
     if(thread_id && thread_id?.length >0){
       query["thread_id"] = thread_id
     }
-      
+    let formDate = false
+    if(((validate?.data?.thread_name && validate?.data?.thread_name?.length>0) || (thread_id && thread_id?.length > 0 ))&& files[0]?.type?.startsWith("image/")){
+      formDate = new FormData()
+      datasJsonAppendToForm(formDate,validate?.data)
+      formDate.append("files[0]", files[0], files[0].name);
+      files = files.slice(1)
+    }else{
+      formDate = false
+    }
     data = await $fetch(url, {
       baseURL: configg.public.apiBase,
       method: "POST",
-      body: Object.assign({}, njson),
+      body: formDate ? formDate : Object.assign({}, njson),
       query
     })
       .then(async (r) => {
+        console.log(r?.id)
         if (files && files?.length > 0) {
           if (sendImagesOnlyMode) {
-            await sentFiles(url, filesForm, sendImagesOnlyMode);
+            await sentFiles(url, filesForm, sendImagesOnlyMode,undefined,r?.id);
           } else {
-            await sentFiles(url, files, sendImagesOnlyMode);
+            await sentFiles(url, files, sendImagesOnlyMode,undefined,r?.id);
           }
           pending.value = false;
           return r;
@@ -339,8 +347,11 @@ async function sentFiles(url, files, mode, datas,thread_id) {
       let query = {
           wait:true,
         }
-      if(c>0){
-      thread_id = thread_id && thread_id?.length >0 ? thread_id : response?.id
+      if(c==0 && thread_id){
+        query["thread_id"] = thread_id
+      }
+      if(c>0 && !thread_id){
+      thread_id = response?.id
         if(thread_id && thread_id?.length >0){
           query["thread_id"] = thread_id
         }
